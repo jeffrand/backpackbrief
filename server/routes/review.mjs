@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../lib/auth.mjs';
 import { getHouseholdSnapshot } from '../lib/householdData.mjs';
+import { dispatchEventToParents } from '../lib/dispatchEngine.mjs';
 
 function formatReviewEventRow(row) {
   return {
@@ -222,7 +223,7 @@ export function createReviewRouter(db) {
     });
   });
 
-  router.post('/:eventId/approve', (req, res) => {
+  router.post('/:eventId/approve', async (req, res) => {
     const existing = getEventById(db, req.auth.householdId, req.params.eventId);
     if (!existing) {
       return res.status(404).json({ error: 'Review event not found.' });
@@ -239,9 +240,19 @@ export function createReviewRouter(db) {
       return res.status(400).json({ error: result.error });
     }
 
+    const approvedBeforeDispatch = getEventById(db, req.auth.householdId, existing.id);
+    const dispatchResult = await dispatchEventToParents(db, {
+      householdId: req.auth.householdId,
+      eventId: existing.id,
+      methodOverride: approvedBeforeDispatch.ics_method,
+      bumpSequence: false,
+      reason: approvedBeforeDispatch.diff_summary || '',
+    });
+
     const updated = getEventById(db, req.auth.householdId, existing.id);
     return res.json({
       event: formatReviewEventRow(updated),
+      dispatches: dispatchResult.dispatches,
       snapshot: getHouseholdSnapshot(db, req.auth.householdId),
     });
   });

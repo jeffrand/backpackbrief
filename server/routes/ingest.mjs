@@ -5,6 +5,7 @@ import { buildDemoSamples, resolveDemoFeedIcs } from '../lib/demoSamples.mjs';
 import { extractTextFromPdfBuffer } from '../lib/parsers/pdfExtract.mjs';
 import { parseWithOptionalLlm, getActiveParserMode } from '../lib/parsers/llmUpgrade.mjs';
 import { parseIcsContent, diffIcsEventsAgainstExisting } from '../lib/parsers/icsParser.mjs';
+import { dispatchEventToParents } from '../lib/dispatchEngine.mjs';
 
 function stripDataUrlPrefix(b64) {
   const s = String(b64 || '').trim();
@@ -244,6 +245,19 @@ export function createIngestRouter(db) {
       now,
     });
 
+    const autoDispatches = [];
+    for (const ev of created) {
+      if (ev.reviewStatus === 'confirmed') {
+        const dispatchRes = await dispatchEventToParents(db, {
+          householdId: req.auth.householdId,
+          eventId: ev.id,
+          methodOverride: ev.icsMethod || 'REQUEST',
+          bumpSequence: false,
+        });
+        autoDispatches.push(...dispatchRes.dispatches);
+      }
+    }
+
     const confirmedCount = created.filter((e) => e.reviewStatus === 'confirmed').length;
     const pendingCount = created.filter((e) => e.reviewStatus === 'pending_review').length;
 
@@ -259,10 +273,12 @@ export function createIngestRouter(db) {
         createdAt: now,
       },
       extractedEvents: created,
+      dispatches: autoDispatches,
       summary: {
         total: created.length,
         confirmed: confirmedCount,
         pendingReview: pendingCount,
+        dispatched: autoDispatches.length,
       },
       snapshot: getHouseholdSnapshot(db, req.auth.householdId),
     });
@@ -477,6 +493,19 @@ export function createIngestRouter(db) {
       ).run(now, now, resolvedActivityId, req.auth.householdId);
     }
 
+    const autoDispatches = [];
+    for (const ch of persistedChanges) {
+      if (ch.changeType !== 'unchanged' && ch.reviewStatus === 'confirmed') {
+        const dispatchRes = await dispatchEventToParents(db, {
+          householdId: req.auth.householdId,
+          eventId: ch.id,
+          methodOverride: ch.icsMethod || 'REQUEST',
+          bumpSequence: false,
+        });
+        autoDispatches.push(...dispatchRes.dispatches);
+      }
+    }
+
     return res.status(201).json({
       ingestionItem: {
         id: ingestionId,
@@ -489,6 +518,7 @@ export function createIngestRouter(db) {
       },
       diffReport,
       changes: persistedChanges,
+      dispatches: autoDispatches,
       snapshot: getHouseholdSnapshot(db, req.auth.householdId),
     });
   });
@@ -610,6 +640,19 @@ export function createIngestRouter(db) {
       now,
     });
 
+    const autoDispatches = [];
+    for (const ev of created) {
+      if (ev.reviewStatus === 'confirmed') {
+        const dispatchRes = await dispatchEventToParents(db, {
+          householdId: req.auth.householdId,
+          eventId: ev.id,
+          methodOverride: ev.icsMethod || 'REQUEST',
+          bumpSequence: false,
+        });
+        autoDispatches.push(...dispatchRes.dispatches);
+      }
+    }
+
     const confirmedCount = created.filter((e) => e.reviewStatus === 'confirmed').length;
     const pendingCount = created.filter((e) => e.reviewStatus === 'pending_review').length;
 
@@ -624,10 +667,12 @@ export function createIngestRouter(db) {
         createdAt: now,
       },
       extractedEvents: created,
+      dispatches: autoDispatches,
       summary: {
         total: created.length,
         confirmed: confirmedCount,
         pendingReview: pendingCount,
+        dispatched: autoDispatches.length,
       },
       snapshot: getHouseholdSnapshot(db, req.auth.householdId),
     });

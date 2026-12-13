@@ -1,7 +1,14 @@
 import { detectBasePath, resolveApiUrl } from './routing';
 import type {
   AuthResponse,
+  BriefPreviewResponse,
+  BriefSendResponse,
+  CalendarDispatch,
+  DeliveryProviderStatus,
   DemoSamplesResponse,
+  DispatchLogResponse,
+  EventDispatchResponse,
+  EventInvitePreview,
   ExtractedEvent,
   HouseholdSnapshot,
   IcsIngestResponse,
@@ -70,6 +77,45 @@ async function apiFetch<T>(
   }
 
   return data as T;
+}
+
+async function apiDownloadText(
+  endpoint: string,
+  fallbackFileName: string,
+  basePath = detectBasePath()
+): Promise<{ content: string; fileName: string }> {
+  const token = getStoredSessionToken();
+  const headers = new Headers();
+  if (token) {
+    headers.set('X-Session-Token', token);
+  }
+  const url = resolveApiUrl(endpoint, basePath);
+  const res = await fetch(url, {
+    method: 'GET',
+    headers,
+    credentials: 'same-origin',
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(data?.error || `Download failed (${res.status})`, res.status);
+  }
+  const content = await res.text();
+  const disposition = res.headers.get('Content-Disposition') || '';
+  const match = disposition.match(/filename="([^"]+)"/i);
+  const fileName = match ? match[1] : fallbackFileName;
+
+  // Trigger browser file download cleanly
+  const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+
+  return { content, fileName };
 }
 
 export const api = {
@@ -294,4 +340,110 @@ export const api = {
         method: 'POST',
       }
     ),
+
+  // Stage 3: RFC 5545 Invites, Parent Dispatch Log & 7:00 AM Action Brief
+  getEventInvitePreview: (eventId: string) =>
+    apiFetch<EventInvitePreview>(`events/${encodeURIComponent(eventId)}/invite`),
+
+  downloadEventIcs: (eventId: string, fallbackName = 'backpackbrief-invite.ics') =>
+    apiDownloadText(`events/${encodeURIComponent(eventId)}/invite.ics`, fallbackName),
+
+  updateEventAndDispatch: (
+    eventId: string,
+    payload: {
+      title?: string;
+      startAt?: string;
+      endAt?: string | null;
+      allDay?: boolean;
+      location?: string;
+      actionRequired?: string;
+      description?: string;
+      reason?: string;
+      dispatchUpdate?: boolean;
+    }
+  ) =>
+    apiFetch<EventDispatchResponse>(`events/${encodeURIComponent(eventId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  dispatchEventInvite: (
+    eventId: string,
+    payload?: {
+      method?: 'REQUEST' | 'CANCEL';
+      bumpSequence?: boolean;
+      reason?: string;
+      parentIds?: string[];
+    }
+  ) =>
+    apiFetch<EventDispatchResponse>(`events/${encodeURIComponent(eventId)}/dispatch`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+
+  cancelEventInvite: (eventId: string, reason?: string) =>
+    apiFetch<EventDispatchResponse>(`events/${encodeURIComponent(eventId)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  reinstateEventInvite: (eventId: string, reason?: string) =>
+    apiFetch<EventDispatchResponse>(`events/${encodeURIComponent(eventId)}/reinstate`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  getDispatches: (filters?: {
+    channel?: string;
+    method?: string;
+    parentId?: string;
+    limit?: number;
+  }) => {
+    const params = new URLSearchParams();
+    if (filters?.channel && filters.channel !== 'all') params.set('channel', filters.channel);
+    if (filters?.method && filters.method !== 'all') params.set('method', filters.method);
+    if (filters?.parentId && filters.parentId !== 'all') params.set('parentId', filters.parentId);
+    if (filters?.limit) params.set('limit', String(filters.limit));
+    const qs = params.toString();
+    return apiFetch<DispatchLogResponse>(`dispatches${qs ? `?${qs}` : ''}`);
+  },
+
+  downloadDispatchIcs: (dispatchId: string, fallbackName = 'backpackbrief-dispatch.ics') =>
+    apiDownloadText(`dispatches/${encodeURIComponent(dispatchId)}/invite.ics`, fallbackName),
+
+  batchDispatchWeek: (includeAlreadyDispatched = false) =>
+    apiFetch<{
+      eventsDispatched: number;
+      dispatchesCreated: number;
+      dispatches: CalendarDispatch[];
+      providerStatus: DeliveryProviderStatus;
+      snapshot: HouseholdSnapshot;
+    }>('dispatches/batch-week', {
+      method: 'POST',
+      body: JSON.stringify({ includeAlreadyDispatched }),
+    }),
+
+  getBriefPreview: (params?: {
+    date?: string;
+    kidId?: string;
+    includePending?: boolean;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.date) qs.set('date', params.date);
+    if (params?.kidId && params.kidId !== 'all') qs.set('kidId', params.kidId);
+    if (params?.includePending === false) qs.set('includePending', 'false');
+    const query = qs.toString();
+    return apiFetch<BriefPreviewResponse>(`brief/preview${query ? `?${query}` : ''}`);
+  },
+
+  sendActionBrief: (payload: {
+    date?: string;
+    kidId?: string;
+    includePending?: boolean;
+    channel?: 'both' | 'sms' | 'email';
+  }) =>
+    apiFetch<BriefSendResponse>('brief/send', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };

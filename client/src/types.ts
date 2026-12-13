@@ -221,6 +221,10 @@ export interface ReviewQueueResponse {
 export interface CalendarDispatch {
   id: string;
   eventId: string | null;
+  parentId?: string | null;
+  parentName?: string;
+  eventTitle?: string;
+  eventUid?: string;
   recipientEmail: string;
   recipientPhone: string;
   channel: 'ics_email' | 'brief_email' | 'brief_sms';
@@ -230,7 +234,155 @@ export interface CalendarDispatch {
   status: string;
   subject: string;
   payloadPreview: string;
+  hasIcs?: boolean;
+  icsContent?: string;
   createdAt: string;
+}
+
+export interface DeliveryProviderStatus {
+  emailMode: 'sandbox' | 'smtp' | 'resend';
+  smsMode: 'sandbox' | 'twilio';
+  isSandboxDefault: boolean;
+  emailFrom: string;
+  providers: {
+    resend: { configured: boolean; envVars: string[] };
+    smtp: { configured: boolean; envVars: string[] };
+    twilio: { configured: boolean; envVars: string[] };
+  };
+}
+
+export interface DispatchLogResponse {
+  dispatches: CalendarDispatch[];
+  summary: {
+    total: number;
+    icsRequests: number;
+    icsCancels: number;
+    briefSms: number;
+    briefEmail: number;
+  };
+  providerStatus: DeliveryProviderStatus;
+}
+
+export interface EventInvitePreview {
+  event: ExtractedEvent;
+  icsContent: string;
+  fileName: string;
+  method: 'REQUEST' | 'CANCEL';
+  sequence: number;
+  uid: string;
+  organizerEmail: string;
+  attendees: Array<{ id: string | null; name: string; email: string }>;
+}
+
+export interface EventDispatchResponse {
+  event: ExtractedEvent;
+  icsContent: string;
+  fileName: string;
+  method?: 'REQUEST' | 'CANCEL';
+  sequence?: number;
+  dispatches: CalendarDispatch[];
+  providerStatus?: DeliveryProviderStatus;
+  snapshot: HouseholdSnapshot;
+}
+
+export interface BriefAvailableDate {
+  dateKey: string;
+  label: string;
+  shortLabel: string;
+  fullLabel: string;
+  eventCount: number;
+  actionCount: number;
+  changeCount: number;
+}
+
+export interface ActionBriefDigest {
+  dateKey: string;
+  dateLabel: string;
+  longDateLabel: string;
+  shortDateLabel: string;
+  briefTime: string;
+  briefTimeLabel: string;
+  timezone: string;
+  householdName: string;
+  selectedKidId: string;
+  includePending: boolean;
+  isQuietDay: boolean;
+  scheduleItems: Array<{
+    id: string;
+    title: string;
+    kidId: string | null;
+    kidName: string;
+    kidColor: string;
+    activityName: string;
+    startAt: string;
+    endAt: string | null;
+    allDay: boolean;
+    timeLabel: string;
+    shortTime: string;
+    location: string;
+    actionRequired: string;
+    icsMethod: 'REQUEST' | 'CANCEL';
+    icsSequence: number;
+    isCancelled: boolean;
+    diffSummary: string;
+    sourceQuote: string;
+  }>;
+  packItems: Array<{
+    eventId: string;
+    kidName: string;
+    kidColor: string;
+    title: string;
+    timeLabel: string;
+    actionRequired: string;
+  }>;
+  changeAlerts: Array<{
+    eventId: string;
+    title: string;
+    kidName: string;
+    dayTag: string;
+    timeLabel: string;
+    location: string;
+    icsMethod: 'REQUEST' | 'CANCEL';
+    icsSequence: number;
+    summary: string;
+  }>;
+  pendingItems: Array<{
+    eventId: string;
+    title: string;
+    confidence: number;
+    diffSummary: string;
+  }>;
+  tomorrowPreview: Array<{
+    eventId: string;
+    title: string;
+    kidName: string;
+    timeLabel: string;
+    actionRequired: string;
+  }>;
+  availableDates: BriefAvailableDate[];
+  smsText: string;
+  smsCharCount: number;
+  smsSegmentCount: number;
+  emailSubject: string;
+  emailText: string;
+  emailHtml: string;
+  recipients: {
+    smsParents: Array<{ id?: string; name: string; phone: string; email: string }>;
+    emailParents: Array<{ id?: string; name: string; email: string; phone: string }>;
+  };
+  kids: Array<{ id: string; name: string; colorHex: string }>;
+}
+
+export interface BriefPreviewResponse {
+  brief: ActionBriefDigest;
+  providerStatus: DeliveryProviderStatus;
+}
+
+export interface BriefSendResponse {
+  brief: ActionBriefDigest;
+  dispatches: CalendarDispatch[];
+  providerStatus: DeliveryProviderStatus;
+  snapshot: HouseholdSnapshot;
 }
 
 export interface SharedFeedSummary {

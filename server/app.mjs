@@ -6,6 +6,9 @@ import { createAuthRouter } from './routes/auth.mjs';
 import { createHouseholdRouter } from './routes/household.mjs';
 import { createIngestRouter } from './routes/ingest.mjs';
 import { createReviewRouter } from './routes/review.mjs';
+import { createEventsRouter } from './routes/events.mjs';
+import { createDispatchesRouter } from './routes/dispatches.mjs';
+import { createBriefRouter } from './routes/brief.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_DIST_DIR = path.resolve(__dirname, '../dist/client');
@@ -41,7 +44,7 @@ export function createApp({ db, distDir = DEFAULT_DIST_DIR } = {}) {
     res.json({
       ok: true,
       service: 'backpackbrief',
-      stage: 2,
+      stage: 3,
       households: row.households,
     });
   });
@@ -50,6 +53,9 @@ export function createApp({ db, distDir = DEFAULT_DIST_DIR } = {}) {
   app.use('/api/household', createHouseholdRouter(db));
   app.use('/api/ingest', createIngestRouter(db));
   app.use('/api/review', createReviewRouter(db));
+  app.use('/api/events', createEventsRouter(db));
+  app.use('/api/dispatches', createDispatchesRouter(db));
+  app.use('/api/brief', createBriefRouter(db));
 
   // Unmatched API endpoints return JSON 404 (never HTML fallback)
   app.use('/api', (_req, res) => {

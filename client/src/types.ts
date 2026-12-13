@@ -389,12 +389,112 @@ export interface SharedFeedSummary {
   id: string;
   slug: string;
   name: string;
-  category: string;
+  category: 'school' | 'sports' | 'music' | 'other' | string;
   organization: string;
   forwardingEmail: string;
   organizerName: string;
   autoDispatchThreshold: number;
   memberCount: number;
+}
+
+export interface SharedFeedSubscriber {
+  id: string;
+  sharedFeedId: string;
+  householdId: string | null;
+  parentName: string;
+  parentEmail: string;
+  parentPhone: string;
+  kidName: string;
+  createdAt: string;
+}
+
+export interface SharedFeedBroadcast {
+  id: string;
+  sharedFeedId: string;
+  eventId: string | null;
+  eventTitle: string;
+  icsMethod: 'REQUEST' | 'CANCEL';
+  icsSequence: number;
+  recipientCount: number;
+  recipientSample: string[];
+  deliveryMode: string;
+  status: string;
+  subject: string;
+  hasIcs: boolean;
+  createdAt: string;
+}
+
+export interface SharedFeedEvent {
+  id: string;
+  sharedFeedId: string;
+  icsUid: string;
+  icsSequence: number;
+  icsMethod: 'REQUEST' | 'CANCEL';
+  title: string;
+  eventType: 'event' | 'action_item' | 'change_alert';
+  startAt: string;
+  endAt: string | null;
+  allDay: boolean;
+  location: string;
+  actionRequired: string;
+  description: string;
+  sourceQuote: string;
+  confidence: number;
+  reviewStatus: 'confirmed' | 'pending_review' | 'dismissed';
+  diffSummary: string;
+  updatedAt?: string;
+}
+
+export interface HydratedSharedFeed extends SharedFeedSummary {
+  ownerHouseholdId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  subscribers: SharedFeedSubscriber[];
+  confirmedEvents: SharedFeedEvent[];
+  pendingEvents: SharedFeedEvent[];
+  broadcasts: SharedFeedBroadcast[];
+}
+
+export interface SharedFeedDemoBroadcast {
+  id: string;
+  label: string;
+  category: string;
+  sourceLabel: string;
+  rawText: string;
+}
+
+export interface FeedsHubResponse {
+  ownedFeeds: HydratedSharedFeed[];
+  joinedFeeds: SharedFeedSummary[];
+  demoBroadcasts: SharedFeedDemoBroadcast[];
+}
+
+export interface PublicFeedResponse {
+  feed: SharedFeedSummary & { broadcastCount: number };
+  upcomingEvents: SharedFeedEvent[];
+}
+
+export interface PublicFeedJoinResponse {
+  subscribed: boolean;
+  alreadySubscribed: boolean;
+  subscriber: SharedFeedSubscriber;
+  coParentSubscriber: SharedFeedSubscriber | null;
+  welcomeIcsCount: number;
+  feed: SharedFeedSummary & { broadcastCount: number };
+  upcomingEvents: SharedFeedEvent[];
+}
+
+export interface FeedBroadcastResponse {
+  feed: HydratedSharedFeed;
+  autoDispatched: Array<{ event: SharedFeedEvent; broadcast: SharedFeedBroadcast }>;
+  heldForReview: SharedFeedEvent[];
+  summary: {
+    totalParsed: number;
+    autoBroadcastCount: number;
+    heldCount: number;
+    recipientCount: number;
+  };
+  snapshot: HouseholdSnapshot;
 }
 
 export interface SubscriptionInfo {
@@ -406,6 +506,71 @@ export interface SubscriptionInfo {
   trialEndsAt: string | null;
   currentPeriodEnd: string | null;
   providerMode: 'sandbox' | 'stripe';
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface BillingPlan {
+  id: 'trial' | 'monthly' | 'annual';
+  name: string;
+  priceCents: number;
+  priceDisplay: string;
+  intervalLabel: string;
+  billingInterval: 'month' | 'year' | null;
+  badge: string;
+  recommended?: boolean;
+  savingsCents?: number;
+  monthlyEquivalent?: string;
+  description: string;
+  features: string[];
+}
+
+export interface BillingEventItem {
+  id: string;
+  eventType: string;
+  planTier: string;
+  amountCents: number;
+  providerMode: string;
+  externalRef: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface BillingProviderStatus {
+  mode: 'sandbox' | 'stripe';
+  isSandbox: boolean;
+  stripeConfigured: boolean;
+  hasMonthlyPrice: boolean;
+  hasAnnualPrice: boolean;
+  hasWebhookSecret: boolean;
+  envVars: string[];
+}
+
+export interface BillingOverviewResponse {
+  subscription: SubscriptionInfo;
+  plans: BillingPlan[];
+  trialPlan: BillingPlan;
+  providerStatus: BillingProviderStatus;
+  billingHistory: BillingEventItem[];
+  entitlements: {
+    active: boolean;
+    maxParents: number;
+    unlimitedKids: boolean;
+    unlimitedSharedFeeds: boolean;
+    dailyActionBrief: boolean;
+    icsAutoDispatch: boolean;
+  };
+}
+
+export interface BillingCheckoutResponse {
+  mode: 'sandbox' | 'stripe';
+  checkoutCompleted: boolean;
+  checkoutUrl?: string;
+  sessionId?: string;
+  subscription?: SubscriptionInfo;
+  overview: BillingOverviewResponse;
+  snapshot?: HouseholdSnapshot;
 }
 
 export interface HouseholdStats {

@@ -4,12 +4,14 @@ import {
   Backpack,
   BellRing,
   CalendarDays,
+  CreditCard,
   Inbox,
   LogIn,
   LogOut,
   Menu,
   Send,
   Settings,
+  Share2,
   Sparkles,
   UserPlus,
   X,
@@ -43,6 +45,8 @@ export function Navbar({
     { path: '/review', label: 'Review Queue', shortLabel: 'Review', icon: AlertTriangle, badge: pendingReviewCount },
     { path: '/dispatches', label: 'Parent Dispatches', shortLabel: 'Dispatches', icon: Send, badge: 0 },
     { path: '/brief', label: '7:00 AM Brief', shortLabel: '7am Brief', icon: BellRing, badge: 0 },
+    { path: '/feeds', label: 'Shared Feeds', shortLabel: 'Feeds', icon: Share2, badge: 0 },
+    { path: '/billing', label: 'Plan & Billing', shortLabel: 'Billing', icon: CreditCard, badge: 0 },
     { path: '/onboarding', label: '2-Min Onboarding', shortLabel: 'Setup', icon: Sparkles, badge: 0 },
     { path: '/household', label: 'Household', shortLabel: 'Household', icon: Settings, badge: 0 },
   ];
@@ -120,6 +124,9 @@ export function Navbar({
 
   return (
     <header className="site-header">
+      <a href="#main-content" className="skip-link visually-hidden">
+        Skip to main content
+      </a>
       <div className="header-inner">
         <a
           href={hrefFor('/')}

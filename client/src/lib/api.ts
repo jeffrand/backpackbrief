@@ -1,6 +1,8 @@
 import { detectBasePath, resolveApiUrl } from './routing';
 import type {
   AuthResponse,
+  BillingCheckoutResponse,
+  BillingOverviewResponse,
   BriefPreviewResponse,
   BriefSendResponse,
   CalendarDispatch,
@@ -10,10 +12,17 @@ import type {
   EventDispatchResponse,
   EventInvitePreview,
   ExtractedEvent,
+  FeedBroadcastResponse,
+  FeedsHubResponse,
   HouseholdSnapshot,
+  HydratedSharedFeed,
   IcsIngestResponse,
   ParentMember,
+  PublicFeedJoinResponse,
+  PublicFeedResponse,
   ReviewQueueResponse,
+  SharedFeedBroadcast,
+  SubscriptionInfo,
   TextIngestResponse,
 } from '../types';
 
@@ -446,4 +455,177 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  // Stage 4: Shared Classroom & Team Feeds + Public /join/:slug
+  getPublicFeed: (slug: string) =>
+    apiFetch<PublicFeedResponse>(`feeds/public/${encodeURIComponent(slug)}`),
+
+  joinPublicFeed: (
+    slug: string,
+    payload: {
+      parentName: string;
+      parentEmail: string;
+      parentPhone?: string;
+      kidName?: string;
+      coParentName?: string;
+      coParentEmail?: string;
+    }
+  ) =>
+    apiFetch<PublicFeedJoinResponse>(`feeds/public/${encodeURIComponent(slug)}/join`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  downloadPublicFeedEventIcs: (slug: string, eventId: string, fallbackName = 'feed-event.ics') =>
+    apiDownloadText(
+      `feeds/public/${encodeURIComponent(slug)}/events/${encodeURIComponent(eventId)}/invite.ics`,
+      fallbackName
+    ),
+
+  downloadPublicFeedCalendarIcs: (slug: string, fallbackName = 'shared-feed.ics') =>
+    apiDownloadText(`feeds/public/${encodeURIComponent(slug)}/calendar.ics`, fallbackName),
+
+  getFeedsHub: () => apiFetch<FeedsHubResponse>('feeds'),
+
+  createSharedFeed: (payload: {
+    name: string;
+    slug?: string;
+    category: 'school' | 'sports' | 'music' | 'other';
+    organization?: string;
+    organizerName?: string;
+    autoDispatchThreshold?: number;
+  }) =>
+    apiFetch<{ feed: HydratedSharedFeed; snapshot: HouseholdSnapshot }>('feeds', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateSharedFeed: (
+    feedId: string,
+    payload: {
+      name?: string;
+      category?: 'school' | 'sports' | 'music' | 'other';
+      organization?: string;
+      organizerName?: string;
+      autoDispatchThreshold?: number;
+    }
+  ) =>
+    apiFetch<{ feed: HydratedSharedFeed; snapshot: HouseholdSnapshot }>(
+      `feeds/${encodeURIComponent(feedId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  deleteSharedFeed: (feedId: string) =>
+    apiFetch<{ deleted: boolean; snapshot: HouseholdSnapshot }>(
+      `feeds/${encodeURIComponent(feedId)}`,
+      {
+        method: 'DELETE',
+      }
+    ),
+
+  removeFeedSubscriber: (feedId: string, subId: string) =>
+    apiFetch<{ feed: HydratedSharedFeed; snapshot: HouseholdSnapshot }>(
+      `feeds/${encodeURIComponent(feedId)}/subscribers/${encodeURIComponent(subId)}`,
+      {
+        method: 'DELETE',
+      }
+    ),
+
+  broadcastToSharedFeed: (
+    feedId: string,
+    payload: { rawText: string; sourceLabel?: string }
+  ) =>
+    apiFetch<FeedBroadcastResponse>(`feeds/${encodeURIComponent(feedId)}/broadcast`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  approveAndBroadcastFeedEvent: (
+    feedId: string,
+    eventId: string,
+    payload?: { method?: 'REQUEST' | 'CANCEL'; bumpSequence?: boolean; reason?: string }
+  ) =>
+    apiFetch<{
+      feed: HydratedSharedFeed;
+      broadcast: SharedFeedBroadcast;
+      recipientCount: number;
+      snapshot: HouseholdSnapshot;
+    }>(`feeds/${encodeURIComponent(feedId)}/events/${encodeURIComponent(eventId)}/broadcast`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+
+  downloadFeedBroadcastIcs: (
+    feedId: string,
+    broadcastId: string,
+    fallbackName = 'feed-broadcast.ics'
+  ) =>
+    apiDownloadText(
+      `feeds/${encodeURIComponent(feedId)}/broadcasts/${encodeURIComponent(broadcastId)}/invite.ics`,
+      fallbackName
+    ),
+
+  // Stage 4: Household Pricing, Stripe Checkout & Billing Sandbox
+  getBillingOverview: () => apiFetch<BillingOverviewResponse>('billing'),
+
+  startBillingCheckout: (payload: {
+    planTier: 'monthly' | 'annual';
+    returnUrl?: string;
+    forceSandbox?: boolean;
+  }) =>
+    apiFetch<BillingCheckoutResponse>('billing/checkout', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  switchBillingPlan: (planTier: 'monthly' | 'annual') =>
+    apiFetch<{
+      subscription: SubscriptionInfo;
+      overview: BillingOverviewResponse;
+      snapshot: HouseholdSnapshot;
+    }>('billing/switch-plan', {
+      method: 'POST',
+      body: JSON.stringify({ planTier }),
+    }),
+
+  cancelBillingSubscription: (reason?: string) =>
+    apiFetch<{
+      subscription: SubscriptionInfo;
+      overview: BillingOverviewResponse;
+      snapshot: HouseholdSnapshot;
+    }>('billing/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  reactivateBillingSubscription: (planTier: 'monthly' | 'annual' = 'annual') =>
+    apiFetch<{
+      subscription: SubscriptionInfo;
+      overview: BillingOverviewResponse;
+      snapshot: HouseholdSnapshot;
+    }>('billing/reactivate', {
+      method: 'POST',
+      body: JSON.stringify({ planTier }),
+    }),
+
+  resetBillingTrial: () =>
+    apiFetch<{
+      subscription: SubscriptionInfo;
+      overview: BillingOverviewResponse;
+      snapshot: HouseholdSnapshot;
+    }>('billing/reset-trial', {
+      method: 'POST',
+    }),
+
+  openBillingPortal: (returnUrl?: string) =>
+    apiFetch<{ mode: 'sandbox' | 'stripe'; portalUrl: string | null; message?: string }>(
+      'billing/portal',
+      {
+        method: 'POST',
+        body: JSON.stringify({ returnUrl }),
+      }
+    ),
 };

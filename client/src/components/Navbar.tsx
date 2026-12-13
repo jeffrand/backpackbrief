@@ -1,11 +1,24 @@
 import { useState } from 'react';
-import { Backpack, CalendarDays, LogIn, LogOut, Menu, Settings, Sparkles, UserPlus, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Backpack,
+  CalendarDays,
+  Inbox,
+  LogIn,
+  LogOut,
+  Menu,
+  Settings,
+  Sparkles,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import type { Household, User } from '../types';
 
 interface NavbarProps {
   route: string;
   user: User | null;
   household: Household | null;
+  pendingReviewCount?: number;
   hrefFor: (route: string) => string;
   onNavigate: (route: string) => void;
   onLogout: () => void;
@@ -15,6 +28,7 @@ export function Navbar({
   route,
   user,
   household,
+  pendingReviewCount = 0,
   hrefFor,
   onNavigate,
   onLogout,
@@ -22,9 +36,11 @@ export function Navbar({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navItems = [
-    { path: '/', label: 'Week Overview', icon: CalendarDays },
-    { path: '/onboarding', label: '2-Min Onboarding', icon: Sparkles },
-    { path: '/household', label: 'Household & Parents', icon: Settings },
+    { path: '/', label: 'Week Overview', shortLabel: 'Week', icon: CalendarDays, badge: 0 },
+    { path: '/inbox', label: 'Ingest & Sync', shortLabel: 'Ingest', icon: Inbox, badge: 0 },
+    { path: '/review', label: 'Review Queue', shortLabel: 'Review', icon: AlertTriangle, badge: pendingReviewCount },
+    { path: '/onboarding', label: '2-Min Onboarding', shortLabel: '2-Min Setup', icon: Sparkles, badge: 0 },
+    { path: '/household', label: 'Household', shortLabel: 'Household', icon: Settings, badge: 0 },
   ];
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
@@ -37,10 +53,11 @@ export function Navbar({
     <>
       {user && household ? (
         <>
-          <span className="badge badge-teal" title={user.email}>
-            {household.name}
-            {household.isDemo ? ' (Demo)' : ''}
-          </span>
+          {!household.isDemo && (
+            <span className="badge badge-teal" title={user.email}>
+              {household.name}
+            </span>
+          )}
           {household.isDemo ? (
             <a
               href={hrefFor('/signup')}
@@ -127,8 +144,13 @@ export function Navbar({
                     aria-current={isCurrent ? 'page' : undefined}
                     onClick={(e) => handleNavClick(e, item.path)}
                   >
-                    <Icon size={16} aria-hidden="true" />
-                    {item.label}
+                    <Icon size={15} aria-hidden="true" />
+                    <span>{item.shortLabel}</span>
+                    {item.badge > 0 && (
+                      <span className="nav-count-pill" aria-label={`${item.badge} pending`}>
+                        {item.badge}
+                      </span>
+                    )}
                   </a>
                 </li>
               );
@@ -166,7 +188,12 @@ export function Navbar({
                     onClick={(e) => handleNavClick(e, item.path)}
                   >
                     <Icon size={16} aria-hidden="true" />
-                    {item.label}
+                    <span>{item.label}</span>
+                    {item.badge > 0 && (
+                      <span className="nav-count-pill" aria-label={`${item.badge} pending`}>
+                        {item.badge}
+                      </span>
+                    )}
                   </a>
                 </li>
               );

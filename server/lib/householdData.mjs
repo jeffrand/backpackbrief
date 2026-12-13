@@ -88,22 +88,31 @@ export function getHouseholdSnapshot(db, householdId) {
 
   const events = db
     .prepare(`
-      SELECT e.*, k.name AS kid_name, k.color_hex AS kid_color, a.name AS activity_name, a.category AS activity_category
+      SELECT e.*, k.name AS kid_name, k.color_hex AS kid_color,
+             a.name AS activity_name, a.category AS activity_category,
+             i.pipe_type AS source_pipe_type, i.source_label AS source_label,
+             i.sender AS source_sender, i.raw_content AS source_raw_content
       FROM extracted_events e
       LEFT JOIN kids k ON k.id = e.kid_id
       LEFT JOIN activities a ON a.id = e.activity_id
+      LEFT JOIN ingestion_items i ON i.id = e.ingestion_item_id
       WHERE e.household_id = ? AND e.review_status != 'dismissed'
       ORDER BY e.start_at ASC
     `)
     .all(householdId)
     .map((row) => ({
       id: row.id,
+      ingestionItemId: row.ingestion_item_id,
       kidId: row.kid_id,
       kidName: row.kid_name || 'All Family',
       kidColor: row.kid_color || '#475569',
       activityId: row.activity_id,
       activityName: row.activity_name || '',
       activityCategory: row.activity_category || 'school',
+      sourcePipeType: row.source_pipe_type || null,
+      sourceLabel: row.source_label || '',
+      sourceSender: row.source_sender || '',
+      sourceRawContent: row.source_raw_content || '',
       icsUid: row.ics_uid,
       icsSequence: row.ics_sequence,
       icsMethod: row.ics_method,
@@ -123,6 +132,36 @@ export function getHouseholdSnapshot(db, householdId) {
 
   const confirmedEvents = events.filter((e) => e.reviewStatus === 'confirmed');
   const pendingReviewEvents = events.filter((e) => e.reviewStatus === 'pending_review');
+
+  const recentIngestions = db
+    .prepare(`
+      SELECT i.id, i.pipe_type, i.source_label, i.sender, i.subject, i.file_name,
+             i.parse_status, i.parser_mode, i.created_at,
+             COUNT(e.id) AS total_events,
+             SUM(CASE WHEN e.review_status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_events,
+             SUM(CASE WHEN e.review_status = 'pending_review' THEN 1 ELSE 0 END) AS pending_events
+      FROM ingestion_items i
+      LEFT JOIN extracted_events e ON e.ingestion_item_id = i.id
+      WHERE i.household_id = ?
+      GROUP BY i.id
+      ORDER BY i.created_at DESC
+      LIMIT 12
+    `)
+    .all(householdId)
+    .map((row) => ({
+      id: row.id,
+      pipeType: row.pipe_type,
+      sourceLabel: row.source_label,
+      sender: row.sender,
+      subject: row.subject,
+      fileName: row.file_name,
+      parseStatus: row.parse_status,
+      parserMode: row.parser_mode,
+      createdAt: row.created_at,
+      totalEvents: Number(row.total_events || 0),
+      confirmedEvents: Number(row.confirmed_events || 0),
+      pendingEvents: Number(row.pending_events || 0),
+    }));
 
   const dispatches = db
     .prepare(`
@@ -178,12 +217,14 @@ export function getHouseholdSnapshot(db, householdId) {
     subscription,
     confirmedEvents,
     pendingReviewEvents,
+    recentIngestions,
     dispatches,
     sharedFeeds,
     stats: {
       confirmedCount: confirmedEvents.length,
       actionItemsCount: confirmedEvents.filter((e) => Boolean(e.actionRequired)).length,
       pendingReviewCount: pendingReviewEvents.length,
+      ingestionCount: recentIngestions.length,
       dispatchCount: dispatches.length,
       sharedFeedCount: sharedFeeds.length,
       parentCount: parents.filter((p) => p.email || p.phone).length,

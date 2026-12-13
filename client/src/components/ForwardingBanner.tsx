@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy, Mail, Sparkles } from 'lucide-react';
+import { Check, Copy, Inbox, Mail, Sparkles } from 'lucide-react';
 import type { Household } from '../types';
 import { formatBriefTime } from '../lib/format';
 
@@ -7,12 +7,14 @@ interface ForwardingBannerProps {
   household: Household;
   parentCount: number;
   onOpenOnboarding: () => void;
+  onOpenIngest: () => void;
 }
 
 export function ForwardingBanner({
   household,
   parentCount,
   onOpenOnboarding,
+  onOpenIngest,
 }: ForwardingBannerProps) {
   const [copied, setCopied] = useState(false);
 
@@ -53,6 +55,11 @@ export function ForwardingBanner({
         <button type="button" className="btn btn-light" onClick={handleCopy}>
           {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           {copied ? 'Copied!' : 'Copy address'}
+        </button>
+
+        <button type="button" className="btn btn-light" onClick={onOpenIngest}>
+          <Inbox size={16} aria-hidden="true" />
+          Ingest &amp; Test Pipes
         </button>
 
         <button type="button" className="btn btn-light" onClick={onOpenOnboarding}>

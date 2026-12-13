@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { createAuthRouter } from './routes/auth.mjs';
 import { createHouseholdRouter } from './routes/household.mjs';
+import { createIngestRouter } from './routes/ingest.mjs';
+import { createReviewRouter } from './routes/review.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_DIST_DIR = path.resolve(__dirname, '../dist/client');
@@ -13,7 +15,7 @@ const SUBPATH_PREFIXES = ['/preview/backpackbrief'];
 export function createApp({ db, distDir = DEFAULT_DIST_DIR } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '6mb' }));
 
   // Support both stripped-prefix and unstripped-prefix reverse proxy deployments
   const configuredPrefix = process.env.APP_BASE_PATH
@@ -39,13 +41,15 @@ export function createApp({ db, distDir = DEFAULT_DIST_DIR } = {}) {
     res.json({
       ok: true,
       service: 'backpackbrief',
-      stage: 1,
+      stage: 2,
       households: row.households,
     });
   });
 
   app.use('/api/auth', createAuthRouter(db));
   app.use('/api/household', createHouseholdRouter(db));
+  app.use('/api/ingest', createIngestRouter(db));
+  app.use('/api/review', createReviewRouter(db));
 
   // Unmatched API endpoints return JSON 404 (never HTML fallback)
   app.use('/api', (_req, res) => {

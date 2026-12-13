@@ -50,12 +50,17 @@ export interface Activity {
 
 export interface ExtractedEvent {
   id: string;
+  ingestionItemId?: string | null;
   kidId: string | null;
   kidName: string;
   kidColor: string;
   activityId: string | null;
   activityName: string;
   activityCategory: string;
+  sourcePipeType?: 'email' | 'pdf' | 'ics_feed' | 'flyer' | null;
+  sourceLabel?: string;
+  sourceSender?: string;
+  sourceRawContent?: string;
   icsUid: string;
   icsSequence: number;
   icsMethod: 'REQUEST' | 'CANCEL';
@@ -71,6 +76,146 @@ export interface ExtractedEvent {
   confidence: number;
   reviewStatus: 'confirmed' | 'pending_review' | 'dismissed';
   diffSummary: string;
+  updatedAt?: string;
+}
+
+export interface IngestionHistoryItem {
+  id: string;
+  pipeType: 'email' | 'pdf' | 'ics_feed' | 'flyer';
+  sourceLabel: string;
+  sender: string;
+  subject: string;
+  fileName: string;
+  parseStatus: string;
+  parserMode: 'deterministic' | 'llm';
+  createdAt: string;
+  totalEvents: number;
+  confirmedEvents: number;
+  pendingEvents: number;
+}
+
+export interface EmailDemoSample {
+  id: string;
+  label: string;
+  pipeType: 'email' | 'pdf';
+  sender: string;
+  subject: string;
+  sourceLabel: string;
+  rawText: string;
+  fileName: string;
+  fileContentBase64?: string;
+}
+
+export interface IcsDemoSample {
+  id: string;
+  label: string;
+  feedUrl: string;
+  sourceLabel: string;
+  rawIcs: string;
+  simulateRainout: boolean;
+}
+
+export interface FlyerDemoSample {
+  id: string;
+  label: string;
+  captureType: 'flyer' | 'chat_screenshot';
+  sender: string;
+  sourceLabel: string;
+  rawText: string;
+  imageName: string;
+  imageDataUrl: string;
+}
+
+export interface DemoSamplesResponse {
+  parserMode: 'deterministic' | 'llm';
+  samples: {
+    email: EmailDemoSample[];
+    ics: IcsDemoSample[];
+    flyer: FlyerDemoSample[];
+  };
+}
+
+export interface IcsDiffReport {
+  totalParsed: number;
+  added: number;
+  updated: number;
+  cancelled: number;
+  unchanged: number;
+  heldForReview: number;
+}
+
+export interface IcsDiffChangeItem {
+  id: string;
+  changeType: 'added' | 'updated' | 'cancelled' | 'unchanged';
+  title: string;
+  startAt: string;
+  endAt: string | null;
+  allDay: boolean;
+  location: string;
+  icsMethod: 'REQUEST' | 'CANCEL';
+  icsSequence: number;
+  confidence: number;
+  reviewStatus: 'confirmed' | 'pending_review' | 'dismissed';
+  diffSummary: string;
+  sourceQuote: string;
+}
+
+export interface TextIngestResponse {
+  ingestionItem: {
+    id: string;
+    pipeType: 'email' | 'pdf' | 'flyer';
+    sourceLabel: string;
+    sender: string;
+    subject?: string;
+    fileName: string;
+    parserMode: 'deterministic' | 'llm';
+    createdAt: string;
+  };
+  extractedEvents: Array<{
+    id: string;
+    title: string;
+    eventType: 'event' | 'action_item' | 'change_alert';
+    startAt: string;
+    endAt: string | null;
+    allDay: boolean;
+    location: string;
+    actionRequired: string;
+    sourceQuote: string;
+    confidence: number;
+    reviewStatus: 'confirmed' | 'pending_review' | 'dismissed';
+    diffSummary: string;
+    icsMethod: 'REQUEST' | 'CANCEL';
+  }>;
+  summary: {
+    total: number;
+    confirmed: number;
+    pendingReview: number;
+  };
+  snapshot: HouseholdSnapshot;
+}
+
+export interface IcsIngestResponse {
+  ingestionItem: {
+    id: string;
+    pipeType: 'ics_feed';
+    sourceLabel: string;
+    feedUrl: string;
+    calendarName: string;
+    parserMode: 'deterministic' | 'llm';
+    createdAt: string;
+  };
+  diffReport: IcsDiffReport;
+  changes: IcsDiffChangeItem[];
+  snapshot: HouseholdSnapshot;
+}
+
+export interface ReviewQueueResponse {
+  pendingEvents: ExtractedEvent[];
+  dismissedEvents: ExtractedEvent[];
+  counts: {
+    pending: number;
+    dismissed: number;
+  };
 }
 
 export interface CalendarDispatch {
@@ -115,6 +260,7 @@ export interface HouseholdStats {
   confirmedCount: number;
   actionItemsCount: number;
   pendingReviewCount: number;
+  ingestionCount?: number;
   dispatchCount: number;
   sharedFeedCount: number;
   parentCount: number;
@@ -129,6 +275,7 @@ export interface HouseholdSnapshot {
   subscription: SubscriptionInfo | null;
   confirmedEvents: ExtractedEvent[];
   pendingReviewEvents: ExtractedEvent[];
+  recentIngestions?: IngestionHistoryItem[];
   dispatches: CalendarDispatch[];
   sharedFeeds: SharedFeedSummary[];
   stats: HouseholdStats;

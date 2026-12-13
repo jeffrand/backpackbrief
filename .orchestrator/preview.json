@@ -1,20 +1,14 @@
 {
-  "auto_generated": true,
-  "kind": "placeholder",
+  "auto_generated": false,
+  "kind": "node",
   "cwd": ".",
   "cmd": [
-    "{sys_python}",
-    "-m",
-    "http.server",
-    "{port}",
-    "--bind",
-    "127.0.0.1",
-    "--directory",
-    ".orchestrator/preview_placeholder"
+    "node",
+    "server/index.mjs"
   ],
   "env": {
     "HOST": "127.0.0.1",
     "PORT": "{port}"
   },
-  "startup_timeout": 8.0
+  "startup_timeout": 12.0
 }

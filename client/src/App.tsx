@@ -18,6 +18,8 @@ import { WeekSchedule } from './components/WeekSchedule';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { HouseholdSettings } from './components/HouseholdSettings';
 import { AuthView } from './components/AuthView';
+import { IngestionHub } from './components/IngestionHub';
+import { ReviewQueue } from './components/ReviewQueue';
 
 export function App() {
   const { route, navigate, hrefFor } = useAppRouter();
@@ -36,6 +38,7 @@ export function App() {
       subscription: res.subscription,
       confirmedEvents: res.confirmedEvents,
       pendingReviewEvents: res.pendingReviewEvents,
+      recentIngestions: res.recentIngestions || [],
       dispatches: res.dispatches,
       sharedFeeds: res.sharedFeeds,
       stats: res.stats,
@@ -111,6 +114,7 @@ export function App() {
         route={route}
         user={user}
         household={snapshot?.household || null}
+        pendingReviewCount={snapshot?.stats.pendingReviewCount || 0}
         hrefFor={hrefFor}
         onNavigate={navigate}
         onLogout={handleLogout}
@@ -164,6 +168,20 @@ export function App() {
             onUpdated={setSnapshot}
             onFinished={() => navigate('/')}
           />
+        ) : route === '/inbox' ? (
+          <IngestionHub
+            snapshot={snapshot}
+            onUpdated={setSnapshot}
+            onOpenReview={() => navigate('/review')}
+            onOpenWeek={() => navigate('/')}
+          />
+        ) : route === '/review' ? (
+          <ReviewQueue
+            snapshot={snapshot}
+            onUpdated={setSnapshot}
+            onOpenIngest={() => navigate('/inbox')}
+            onOpenWeek={() => navigate('/')}
+          />
         ) : route === '/household' ? (
           <HouseholdSettings snapshot={snapshot} onUpdated={setSnapshot} />
         ) : (
@@ -198,6 +216,7 @@ export function App() {
               household={snapshot.household}
               parentCount={snapshot.stats.parentCount}
               onOpenOnboarding={() => navigate('/onboarding')}
+              onOpenIngest={() => navigate('/inbox')}
             />
 
             <section className="kpi-grid" aria-label="Household summary metrics">
@@ -211,11 +230,15 @@ export function App() {
                 <div className="kpi-value">{snapshot.stats.actionItemsCount}</div>
                 <div className="kpi-sub">In 7:00 AM Brief</div>
               </div>
-              <div className="kpi-card">
+              <button
+                type="button"
+                className="kpi-card kpi-card-button"
+                onClick={() => navigate('/review')}
+              >
                 <div className="kpi-label">Needs Review</div>
                 <div className="kpi-value">{snapshot.stats.pendingReviewCount}</div>
-                <div className="kpi-sub">&lt;85% confidence</div>
-              </div>
+                <div className="kpi-sub">Open 1-tap queue &rarr;</div>
+              </button>
               <div className="kpi-card">
                 <div className="kpi-label">Plan &amp; Delivery</div>
                 <div className="kpi-value">
@@ -334,9 +357,13 @@ export function App() {
                         <AlertTriangle size={17} aria-hidden="true" color="#B45309" />
                         Held for Review (&lt;85%)
                       </h2>
-                      <span className="badge badge-amber">
-                        {snapshot.pendingReviewEvents.length} pending
-                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => navigate('/review')}
+                      >
+                        Review ({snapshot.pendingReviewEvents.length})
+                      </button>
                     </div>
                     <div className="roster-list">
                       {snapshot.pendingReviewEvents.map((item) => (

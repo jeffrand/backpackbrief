@@ -16,8 +16,8 @@ Pricing: **$6/mo or $49/yr per household**, 7-day free trial, unlimited shared f
 
 | Stage | Scope | Status |
 |---|---|---|
-| **Stage 1** | Foundation, Auth, Subpath Routing & Household Onboarding (`plan-backpackbrief-zero-app-schoo-cd5d`) | **In Progress (this PR)** |
-| **Stage 2** | Universal Ingestion Pipes (Email/PDF, `.ics`/webcal poller + rainout diffing, Flyer/Chat capture) & 1-Tap Review Queue (`universal-ingestion-pipes-1-ab58`) | Planned |
+| **Stage 1** | Foundation, Auth, Subpath Routing & Household Onboarding (`plan-backpackbrief-zero-app-schoo-cd5d`) | **Shipped** |
+| **Stage 2** | Universal Ingestion Pipes (Email/PDF, `.ics`/webcal poller + rainout diffing, Flyer/Chat capture) & 1-Tap Review Queue (`universal-ingestion-pipes-1-ab58`) | **In Progress (this PR)** |
 | **Stage 3** | RFC 5545 `METHOD:REQUEST`/`METHOD:CANCEL` Engine, Parent Dispatch Log & 7:00 AM Action Brief (`rfc-5545-invites-parent-1106`) | Planned |
 | **Stage 4** | Shared Classroom/Team Feeds (`./join/:slug`), Stripe + Sandbox Billing & Full E2E Polish (`shared-team-class-feeds-5401`) | Planned |
 

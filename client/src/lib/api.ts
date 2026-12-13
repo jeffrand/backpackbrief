@@ -1,5 +1,14 @@
 import { detectBasePath, resolveApiUrl } from './routing';
-import type { AuthResponse, HouseholdSnapshot, ParentMember } from '../types';
+import type {
+  AuthResponse,
+  DemoSamplesResponse,
+  ExtractedEvent,
+  HouseholdSnapshot,
+  IcsIngestResponse,
+  ParentMember,
+  ReviewQueueResponse,
+  TextIngestResponse,
+} from '../types';
 
 const SESSION_STORAGE_KEY = 'bb_session_token';
 
@@ -171,4 +180,118 @@ export const api = {
     apiFetch<HouseholdSnapshot>('household/onboarding/complete', {
       method: 'POST',
     }),
+
+  // Stage 2: Universal Ingestion Pipes
+  getIngestSamples: () => apiFetch<DemoSamplesResponse>('ingest/samples'),
+
+  ingestEmail: (payload: {
+    subject?: string;
+    sender?: string;
+    sourceLabel?: string;
+    rawText?: string;
+    fileName?: string;
+    fileContentBase64?: string;
+    pipeType?: 'email' | 'pdf';
+    kidId?: string | null;
+    activityId?: string | null;
+  }) =>
+    apiFetch<TextIngestResponse>('ingest/email', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  ingestIcs: (payload: {
+    feedUrl?: string;
+    rawIcs?: string;
+    sourceLabel?: string;
+    activityId?: string | null;
+    kidId?: string | null;
+    simulateRainout?: boolean;
+  }) =>
+    apiFetch<IcsIngestResponse>('ingest/ics', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  ingestFlyer: (payload: {
+    sourceLabel?: string;
+    sender?: string;
+    captureType?: 'flyer' | 'chat_screenshot';
+    rawText?: string;
+    imageName?: string;
+    imageDataUrl?: string;
+    kidId?: string | null;
+    activityId?: string | null;
+  }) =>
+    apiFetch<TextIngestResponse>('ingest/flyer', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  // Stage 2: 1-Tap Low-Confidence Review Queue
+  getReviewQueue: () => apiFetch<ReviewQueueResponse>('review'),
+
+  updateReviewEvent: (
+    eventId: string,
+    payload: {
+      title?: string;
+      startAt?: string;
+      endAt?: string | null;
+      allDay?: boolean;
+      location?: string;
+      actionRequired?: string;
+      description?: string;
+      kidId?: string | null;
+      activityId?: string | null;
+      eventType?: 'event' | 'action_item' | 'change_alert';
+      icsMethod?: 'REQUEST' | 'CANCEL';
+    }
+  ) =>
+    apiFetch<{ event: ExtractedEvent; snapshot: HouseholdSnapshot }>(
+      `review/${encodeURIComponent(eventId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    ),
+
+  approveReviewEvent: (
+    eventId: string,
+    payload?: {
+      title?: string;
+      startAt?: string;
+      endAt?: string | null;
+      allDay?: boolean;
+      location?: string;
+      actionRequired?: string;
+      description?: string;
+      kidId?: string | null;
+      activityId?: string | null;
+      eventType?: 'event' | 'action_item' | 'change_alert';
+      icsMethod?: 'REQUEST' | 'CANCEL';
+    }
+  ) =>
+    apiFetch<{ event: ExtractedEvent; snapshot: HouseholdSnapshot }>(
+      `review/${encodeURIComponent(eventId)}/approve`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload || {}),
+      }
+    ),
+
+  dismissReviewEvent: (eventId: string) =>
+    apiFetch<{ event: ExtractedEvent; snapshot: HouseholdSnapshot }>(
+      `review/${encodeURIComponent(eventId)}/dismiss`,
+      {
+        method: 'POST',
+      }
+    ),
+
+  restoreReviewEvent: (eventId: string) =>
+    apiFetch<{ event: ExtractedEvent; snapshot: HouseholdSnapshot }>(
+      `review/${encodeURIComponent(eventId)}/restore`,
+      {
+        method: 'POST',
+      }
+    ),
 };

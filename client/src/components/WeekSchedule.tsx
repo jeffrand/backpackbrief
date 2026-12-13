@@ -138,6 +138,12 @@ export function WeekSchedule({ events, kids, onStartOnboarding }: WeekSchedulePr
                       {ev.activityName && (
                         <span className="badge badge-neutral">{ev.activityName}</span>
                       )}
+                      {ev.icsMethod === 'CANCEL' && (
+                        <span className="badge badge-crimson">CANCELLED</span>
+                      )}
+                      {ev.eventType === 'change_alert' && ev.icsMethod !== 'CANCEL' && (
+                        <span className="badge badge-amber">Updated</span>
+                      )}
                     </div>
                     <span className="badge badge-teal">{ev.confidence}% match</span>
                   </div>

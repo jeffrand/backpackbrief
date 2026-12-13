@@ -1,4 +1,5 @@
 import { hashPassword } from '../lib/auth.mjs';
+import { generateEventIcs } from '../lib/icsGenerator.mjs';
 
 export const DEMO_HOUSEHOLD_ID = 'hh_demo_miller';
 export const DEMO_USER_ID = 'usr_demo_miller';
@@ -482,6 +483,45 @@ export function seedDemoHousehold(db) {
     );
   }
 
+  const demoHouseholdObj = {
+    name: 'Miller Family',
+    forwardingEmail: 'miller-family@in.backpackbrief.app',
+  };
+  const demoParentsList = [
+    { id: 'par_demo_sarah', name: 'Sarah Miller', email: 'sarah.miller@example.com' },
+    { id: 'par_demo_david', name: 'David Miller', email: 'david.miller@example.com' },
+  ];
+
+  const evt1Ics = generateEventIcs({
+    event: {
+      ...seededEvents[0],
+      icsUid: seededEvents[0].uid,
+      icsSequence: 0,
+      icsMethod: 'REQUEST',
+      kidName: 'Maya Miller',
+      activityName: "Ms. Carter's 3rd Grade",
+    },
+    household: demoHouseholdObj,
+    parents: demoParentsList,
+    method: 'REQUEST',
+    sequence: 0,
+  }).icsContent;
+
+  const evt6Ics = generateEventIcs({
+    event: {
+      ...seededEvents[5],
+      icsUid: seededEvents[5].uid,
+      icsSequence: 0,
+      icsMethod: 'REQUEST',
+      kidName: 'Maya Miller',
+      activityName: 'U10 Wildcats Soccer',
+    },
+    household: demoHouseholdObj,
+    parents: demoParentsList,
+    method: 'REQUEST',
+    sequence: 0,
+  }).icsContent;
+
   const insertDispatch = db.prepare(`
     INSERT INTO calendar_dispatches (
       id, household_id, event_id, parent_id, recipient_email, recipient_phone,
@@ -503,7 +543,7 @@ export function seedDemoHousehold(db) {
     'sandbox_recorded',
     'Calendar Invite: 3rd Grade Discovery Science Museum Field Trip',
     'RFC 5545 METHOD:REQUEST (SEQ 0) dispatched to Sarah Miller',
-    '',
+    evt1Ics,
     now
   );
 
@@ -521,7 +561,7 @@ export function seedDemoHousehold(db) {
     'sandbox_recorded',
     'Calendar Invite: 3rd Grade Discovery Science Museum Field Trip',
     'RFC 5545 METHOD:REQUEST (SEQ 0) dispatched to David Miller',
-    '',
+    evt1Ics,
     now
   );
 
@@ -539,7 +579,7 @@ export function seedDemoHousehold(db) {
     'sandbox_recorded',
     'Calendar Invite: U10 Wildcats vs. Strikers (Home Match)',
     'RFC 5545 METHOD:REQUEST (SEQ 0) dispatched to Sarah Miller',
-    '',
+    evt6Ics,
     now
   );
 
@@ -557,7 +597,7 @@ export function seedDemoHousehold(db) {
     'sandbox_recorded',
     'Calendar Invite: U10 Wildcats vs. Strikers (Home Match)',
     'RFC 5545 METHOD:REQUEST (SEQ 0) dispatched to David Miller',
-    '',
+    evt6Ics,
     now
   );
 

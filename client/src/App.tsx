@@ -20,6 +20,8 @@ import { HouseholdSettings } from './components/HouseholdSettings';
 import { AuthView } from './components/AuthView';
 import { IngestionHub } from './components/IngestionHub';
 import { ReviewQueue } from './components/ReviewQueue';
+import { DispatchLog } from './components/DispatchLog';
+import { ActionBriefView } from './components/ActionBriefView';
 
 export function App() {
   const { route, navigate, hrefFor } = useAppRouter();
@@ -182,6 +184,21 @@ export function App() {
             onOpenIngest={() => navigate('/inbox')}
             onOpenWeek={() => navigate('/')}
           />
+        ) : route === '/dispatches' ? (
+          <DispatchLog
+            snapshot={snapshot}
+            onUpdated={setSnapshot}
+            onOpenBrief={() => navigate('/brief')}
+            onOpenWeek={() => navigate('/')}
+          />
+        ) : route === '/brief' ? (
+          <ActionBriefView
+            snapshot={snapshot}
+            onUpdated={setSnapshot}
+            onOpenDispatches={() => navigate('/dispatches')}
+            onOpenHousehold={() => navigate('/household')}
+            onOpenReview={() => navigate('/review')}
+          />
         ) : route === '/household' ? (
           <HouseholdSettings snapshot={snapshot} onUpdated={setSnapshot} />
         ) : (
@@ -225,11 +242,15 @@ export function App() {
                 <div className="kpi-value">{snapshot.stats.confirmedCount}</div>
                 <div className="kpi-sub">Confirmed events</div>
               </div>
-              <div className="kpi-card">
+              <button
+                type="button"
+                className="kpi-card kpi-card-button"
+                onClick={() => navigate('/brief')}
+              >
                 <div className="kpi-label">Action Items</div>
                 <div className="kpi-value">{snapshot.stats.actionItemsCount}</div>
-                <div className="kpi-sub">In 7:00 AM Brief</div>
-              </div>
+                <div className="kpi-sub">Preview 7:00 AM Brief &rarr;</div>
+              </button>
               <button
                 type="button"
                 className="kpi-card kpi-card-button"
@@ -258,6 +279,8 @@ export function App() {
                   events={snapshot.confirmedEvents}
                   kids={snapshot.kids}
                   onStartOnboarding={() => navigate('/onboarding')}
+                  onSnapshotUpdated={setSnapshot}
+                  onOpenDispatches={() => navigate('/dispatches')}
                 />
               </div>
 
@@ -425,16 +448,24 @@ export function App() {
                         <CheckCircle2 size={17} aria-hidden="true" color="#0F766E" />
                         Recent Parent Dispatches
                       </h2>
-                      <span className="badge badge-neutral">Sandbox</span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => navigate('/dispatches')}
+                      >
+                        Full Log ({snapshot.stats.dispatchCount})
+                      </button>
                     </div>
                     <div className="roster-list">
-                      {snapshot.dispatches.slice(0, 3).map((d) => (
+                      {snapshot.dispatches.slice(0, 4).map((d) => (
                         <div key={d.id} className="roster-item">
                           <div className="roster-name" style={{ fontSize: '0.86rem' }}>
                             {d.subject}
                           </div>
                           <div className="roster-sub">
-                            {d.recipientEmail} · METHOD:{d.icsMethod} (SEQ {d.icsSequence})
+                            {d.channel === 'ics_email'
+                              ? `${d.recipientEmail} · METHOD:${d.icsMethod} (SEQ ${d.icsSequence})`
+                              : `${d.recipientPhone || d.recipientEmail} · ${d.channel === 'brief_sms' ? '7am SMS' : '7am Email'}`}
                           </div>
                         </div>
                       ))}

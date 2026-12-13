@@ -165,17 +165,27 @@ export function getHouseholdSnapshot(db, householdId) {
 
   const dispatches = db
     .prepare(`
-      SELECT id, event_id, recipient_email, recipient_phone, channel, ics_method,
-             ics_sequence, delivery_mode, status, subject, payload_preview, created_at
-      FROM calendar_dispatches
-      WHERE household_id = ?
-      ORDER BY created_at DESC
-      LIMIT 10
+      SELECT d.id, d.event_id, d.parent_id, p.name AS parent_name,
+             e.title AS event_title, e.ics_uid AS event_uid,
+             d.recipient_email, d.recipient_phone, d.channel, d.ics_method,
+             d.ics_sequence, d.delivery_mode, d.status, d.subject, d.payload_preview,
+             CASE WHEN LENGTH(d.ics_content) > 0 THEN 1 ELSE 0 END AS has_ics,
+             d.created_at
+      FROM calendar_dispatches d
+      LEFT JOIN parents p ON p.id = d.parent_id
+      LEFT JOIN extracted_events e ON e.id = d.event_id
+      WHERE d.household_id = ?
+      ORDER BY d.created_at DESC, d.rowid DESC
+      LIMIT 12
     `)
     .all(householdId)
     .map((row) => ({
       id: row.id,
       eventId: row.event_id,
+      parentId: row.parent_id || null,
+      parentName: row.parent_name || '',
+      eventTitle: row.event_title || '',
+      eventUid: row.event_uid || '',
       recipientEmail: row.recipient_email,
       recipientPhone: row.recipient_phone,
       channel: row.channel,
@@ -185,8 +195,13 @@ export function getHouseholdSnapshot(db, householdId) {
       status: row.status,
       subject: row.subject,
       payloadPreview: row.payload_preview,
+      hasIcs: Boolean(row.has_ics),
       createdAt: row.created_at,
     }));
+
+  const dispatchTotalRow = db
+    .prepare('SELECT COUNT(*) AS total FROM calendar_dispatches WHERE household_id = ?')
+    .get(householdId);
 
   const sharedFeeds = db
     .prepare(`
@@ -225,7 +240,7 @@ export function getHouseholdSnapshot(db, householdId) {
       actionItemsCount: confirmedEvents.filter((e) => Boolean(e.actionRequired)).length,
       pendingReviewCount: pendingReviewEvents.length,
       ingestionCount: recentIngestions.length,
-      dispatchCount: dispatches.length,
+      dispatchCount: Number(dispatchTotalRow?.total || dispatches.length),
       sharedFeedCount: sharedFeeds.length,
       parentCount: parents.filter((p) => p.email || p.phone).length,
       kidCount: kids.length,

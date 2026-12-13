@@ -2,11 +2,13 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   Backpack,
+  BellRing,
   CalendarDays,
   Inbox,
   LogIn,
   LogOut,
   Menu,
+  Send,
   Settings,
   Sparkles,
   UserPlus,
@@ -39,7 +41,9 @@ export function Navbar({
     { path: '/', label: 'Week Overview', shortLabel: 'Week', icon: CalendarDays, badge: 0 },
     { path: '/inbox', label: 'Ingest & Sync', shortLabel: 'Ingest', icon: Inbox, badge: 0 },
     { path: '/review', label: 'Review Queue', shortLabel: 'Review', icon: AlertTriangle, badge: pendingReviewCount },
-    { path: '/onboarding', label: '2-Min Onboarding', shortLabel: '2-Min Setup', icon: Sparkles, badge: 0 },
+    { path: '/dispatches', label: 'Parent Dispatches', shortLabel: 'Dispatches', icon: Send, badge: 0 },
+    { path: '/brief', label: '7:00 AM Brief', shortLabel: '7am Brief', icon: BellRing, badge: 0 },
+    { path: '/onboarding', label: '2-Min Onboarding', shortLabel: 'Setup', icon: Sparkles, badge: 0 },
     { path: '/household', label: 'Household', shortLabel: 'Household', icon: Settings, badge: 0 },
   ];
 

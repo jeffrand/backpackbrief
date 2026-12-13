@@ -228,11 +228,13 @@ export function seedDemoHousehold(db) {
     now
   );
 
-  db.prepare(`
+  const insertFeedSub = db.prepare(`
     INSERT INTO shared_feed_subscriptions (
       id, shared_feed_id, household_id, parent_name, parent_email, parent_phone, kid_name, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
+  `);
+
+  insertFeedSub.run(
     'fsub_demo_1',
     'feed_demo_carter',
     DEMO_HOUSEHOLD_ID,
@@ -242,6 +244,77 @@ export function seedDemoHousehold(db) {
     'Maya Miller',
     now
   );
+
+  const seededCarterFamilies = [
+    ['Elena Alvarez', 'elena.alvarez@example.com', '(555) 310-1001', 'Mateo Alvarez'],
+    ['Marcus Bennett', 'marcus.bennett@example.com', '(555) 310-1002', 'Chloe Bennett'],
+    ['Priya Chakraborty', 'priya.c@example.com', '(555) 310-1003', 'Rohan Chakraborty'],
+    ['Hannah Donovan', 'hannah.donovan@example.com', '(555) 310-1004', 'Owen Donovan'],
+    ['Devon Ellis', 'devon.ellis@example.com', '(555) 310-1005', 'Nora Ellis'],
+    ['Keiko Fujimoto', 'keiko.fujimoto@example.com', '(555) 310-1006', 'Kenji Fujimoto'],
+    ['Carlos Gomez', 'carlos.gomez@example.com', '(555) 310-1007', 'Sofia Gomez'],
+    ['Rachel Harper', 'rachel.harper@example.com', '(555) 310-1008', 'Liam Harper'],
+    ['Tariq Ibrahim', 'tariq.ibrahim@example.com', '(555) 310-1009', 'Layla Ibrahim'],
+    ['Lauren Jenkins', 'lauren.jenkins@example.com', '(555) 310-1010', 'Caleb Jenkins'],
+    ['Min-Jae Kim', 'minjae.kim@example.com', '(555) 310-1011', 'Hana Kim'],
+    ['Natalie Brooks', 'natalie.brooks@example.com', '(555) 310-1012', 'Ethan Brooks'],
+    ['Omar Mansour', 'omar.mansour@example.com', '(555) 310-1013', 'Zaid Mansour'],
+    ['Tessa Nguyen', 'tessa.nguyen@example.com', '(555) 310-1014', 'Linh Nguyen'],
+    ['Patrick OConnor', 'patrick.oconnor@example.com', '(555) 310-1015', 'Clara OConnor'],
+    ['Meera Patel', 'meera.patel@example.com', '(555) 310-1016', 'Diya Patel'],
+    ['Jordan Quinn', 'jordan.quinn@example.com', '(555) 310-1017', 'Avery Quinn'],
+    ['Monica Rivera', 'monica.rivera@example.com', '(555) 310-1018', 'Lucas Rivera'],
+    ['Daniel Stewart', 'daniel.stewart@example.com', '(555) 310-1019', 'Ella Stewart'],
+    ['Grace Thompson', 'grace.thompson@example.com', '(555) 310-1020', 'Henry Thompson'],
+    ['Wei-Lin Zhou', 'weilin.zhou@example.com', '(555) 310-1021', 'Mila Zhou'],
+  ];
+
+  seededCarterFamilies.forEach(([parentName, parentEmail, parentPhone, kidName], idx) => {
+    insertFeedSub.run(
+      `fsub_demo_carter_${idx + 2}`,
+      'feed_demo_carter',
+      null,
+      parentName,
+      parentEmail,
+      parentPhone,
+      kidName,
+      now
+    );
+  });
+
+  const seededWildcatsFamilies = [
+    ['Sarah Miller', 'sarah.miller@example.com', '(555) 234-8910', 'Maya Miller', DEMO_HOUSEHOLD_ID],
+    ['Coach Carlos Rivera', 'coach.rivera@example.com', '(555) 410-2001', 'Lucas Rivera', null],
+    ['Elena Alvarez', 'elena.alvarez@example.com', '(555) 310-1001', 'Mateo Alvarez', null],
+    ['Brian Callahan', 'brian.callahan@example.com', '(555) 410-2003', 'Ruby Callahan', null],
+    ['Sonia Desai', 'sonia.desai@example.com', '(555) 410-2004', 'Anaya Desai', null],
+    ['Trevor Foster', 'trevor.foster@example.com', '(555) 410-2005', 'Miles Foster', null],
+    ['Alicia Grant', 'alicia.grant@example.com', '(555) 410-2006', 'Zoe Grant', null],
+    ['Kevin Huang', 'kevin.huang@example.com', '(555) 410-2007', 'Chloe Huang', null],
+    ['Danielle Kowalski', 'danielle.k@example.com', '(555) 410-2008', 'Mila Kowalski', null],
+    ['Samir Lahlou', 'samir.lahlou@example.com', '(555) 410-2009', 'Nadia Lahlou', null],
+    ['Megan Morales', 'megan.morales@example.com', '(555) 410-2010', 'Isabella Morales', null],
+    ['Chris Nelson', 'chris.nelson@example.com', '(555) 410-2011', 'Harper Nelson', null],
+    ['Yuki Sato', 'yuki.sato@example.com', '(555) 410-2012', 'Ren Sato', null],
+    ['Vanessa Scott', 'vanessa.scott@example.com', '(555) 410-2013', 'Aria Scott', null],
+    ['Greg Turner', 'greg.turner@example.com', '(555) 410-2014', 'Wyatt Turner', null],
+    ['Amara Mensah', 'amara.mensah@example.com', '(555) 410-2015', 'Nia Mensah', null],
+    ['Peter Walsh', 'peter.walsh@example.com', '(555) 410-2016', 'Finn Walsh', null],
+    ['Linnea Young', 'linnea.young@example.com', '(555) 410-2017', 'Freya Young', null],
+  ];
+
+  seededWildcatsFamilies.forEach(([parentName, parentEmail, parentPhone, kidName, hhId], idx) => {
+    insertFeedSub.run(
+      `fsub_demo_wildcats_${idx + 1}`,
+      'feed_demo_wildcats',
+      hhId,
+      parentName,
+      parentEmail,
+      parentPhone,
+      kidName,
+      now
+    );
+  });
 
   db.prepare(`
     INSERT INTO ingestion_items (
@@ -602,6 +675,46 @@ export function seedDemoHousehold(db) {
   );
 
   db.prepare(`
+    INSERT INTO shared_feed_broadcasts (
+      id, shared_feed_id, event_id, ics_method, ics_sequence, recipient_count,
+      recipient_sample_json, delivery_mode, status, subject, ics_content, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    'fb_demo_carter_1',
+    'feed_demo_carter',
+    'evt_demo_1',
+    'REQUEST',
+    0,
+    22,
+    JSON.stringify(['sarah.miller@example.com', 'elena.alvarez@example.com', 'marcus.bennett@example.com']),
+    'sandbox',
+    'sandbox_broadcast',
+    'Classroom Invite: 3rd Grade Discovery Science Museum Field Trip',
+    evt1Ics,
+    now
+  );
+
+  db.prepare(`
+    INSERT INTO shared_feed_broadcasts (
+      id, shared_feed_id, event_id, ics_method, ics_sequence, recipient_count,
+      recipient_sample_json, delivery_mode, status, subject, ics_content, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    'fb_demo_wildcats_1',
+    'feed_demo_wildcats',
+    'evt_demo_6',
+    'REQUEST',
+    0,
+    18,
+    JSON.stringify(['sarah.miller@example.com', 'coach.rivera@example.com', 'elena.alvarez@example.com']),
+    'sandbox',
+    'sandbox_broadcast',
+    'Team Invite: U10 Wildcats vs. Strikers (Home Match)',
+    evt6Ics,
+    now
+  );
+
+  db.prepare(`
     INSERT INTO subscriptions (
       id, household_id, plan_tier, status, price_cents, billing_interval,
       trial_ends_at, current_period_end, provider_mode, created_at, updated_at
@@ -617,6 +730,22 @@ export function seedDemoHousehold(db) {
     trialEndsAt,
     'sandbox',
     now,
+    now
+  );
+
+  db.prepare(`
+    INSERT INTO billing_events (
+      id, household_id, event_type, plan_tier, amount_cents, provider_mode, external_ref, summary, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    'bevt_demo_trial',
+    DEMO_HOUSEHOLD_ID,
+    'trial_started',
+    'trial',
+    0,
+    'sandbox',
+    'sub_demo_miller',
+    'Started 7-day Household Free Trial (unlimited parents, kids & shared feeds).',
     now
   );
 }

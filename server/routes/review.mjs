@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../lib/auth.mjs';
 import { getHouseholdSnapshot } from '../lib/householdData.mjs';
 import { dispatchEventToParents } from '../lib/dispatchEngine.mjs';
+import { broadcastEventToSharedFeed } from '../lib/sharedFeeds.mjs';
 
 function formatReviewEventRow(row) {
   return {
@@ -249,10 +250,29 @@ export function createReviewRouter(db) {
       reason: approvedBeforeDispatch.diff_summary || '',
     });
 
+    // Stage 4: If this held event belongs to a Shared Feed owned by this household, broadcast to subscribed families too!
+    let sharedFeedBroadcast = null;
+    if (approvedBeforeDispatch.shared_feed_id) {
+      const ownedFeed = db
+        .prepare('SELECT id FROM shared_feeds WHERE id = ? AND owner_household_id = ?')
+        .get(approvedBeforeDispatch.shared_feed_id, req.auth.householdId);
+      if (ownedFeed) {
+        const bRes = await broadcastEventToSharedFeed(db, {
+          feedId: ownedFeed.id,
+          eventId: existing.id,
+          methodOverride: approvedBeforeDispatch.ics_method,
+          bumpSequence: false,
+          reason: approvedBeforeDispatch.diff_summary || '',
+        });
+        sharedFeedBroadcast = bRes.broadcast;
+      }
+    }
+
     const updated = getEventById(db, req.auth.householdId, existing.id);
     return res.json({
       event: formatReviewEventRow(updated),
       dispatches: dispatchResult.dispatches,
+      sharedFeedBroadcast,
       snapshot: getHouseholdSnapshot(db, req.auth.householdId),
     });
   });

@@ -22,6 +22,9 @@ import { IngestionHub } from './components/IngestionHub';
 import { ReviewQueue } from './components/ReviewQueue';
 import { DispatchLog } from './components/DispatchLog';
 import { ActionBriefView } from './components/ActionBriefView';
+import { SharedFeedsHub } from './components/SharedFeedsHub';
+import { PublicJoinFeedView } from './components/PublicJoinFeedView';
+import { BillingView } from './components/BillingView';
 
 export function App() {
   const { route, navigate, hrefFor } = useAppRouter();
@@ -110,6 +113,36 @@ export function App() {
   const isJoinRoute = route.startsWith('/join/');
   const joinSlug = isJoinRoute ? route.slice('/join/'.length) : '';
 
+  useEffect(() => {
+    const titleMap: Record<string, string> = {
+      '/': 'Week Overview | BackpackBrief',
+      '/inbox': 'Universal Ingestion Hub | BackpackBrief',
+      '/review': '1-Tap Review Queue | BackpackBrief',
+      '/dispatches': 'Parent Dispatch Log | BackpackBrief',
+      '/brief': '7:00 AM Action Brief | BackpackBrief',
+      '/feeds': 'Shared Classroom & Team Feeds | BackpackBrief',
+      '/billing': 'Plan & Billing | BackpackBrief',
+      '/onboarding': '2-Minute Household Setup | BackpackBrief',
+      '/household': 'Household Settings | BackpackBrief',
+      '/login': 'Sign In | BackpackBrief',
+      '/signup': 'Create Household | BackpackBrief',
+    };
+    if (isJoinRoute) {
+      document.title = `Join ${joinSlug} | BackpackBrief`;
+    } else {
+      document.title = titleMap[route] || 'BackpackBrief — Zero-App Family Calendar';
+    }
+  }, [route, isJoinRoute, joinSlug]);
+
+  const planTierDisplay =
+    snapshot?.subscription?.planTier === 'annual'
+      ? '$49/yr Annual'
+      : snapshot?.subscription?.planTier === 'monthly'
+        ? '$6/mo Monthly'
+        : snapshot?.subscription?.planTier === 'canceled'
+          ? 'Canceled'
+          : '7-Day Trial';
+
   return (
     <>
       <Navbar
@@ -122,9 +155,19 @@ export function App() {
         onLogout={handleLogout}
       />
 
-      <main className="page-shell">
-        {loading ? (
-          <div className="card" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
+      <main id="main-content" className="page-shell">
+        {isJoinRoute ? (
+          <PublicJoinFeedView
+            slug={joinSlug}
+            isAuthenticated={Boolean(user && snapshot)}
+            hrefFor={hrefFor}
+            onNavigate={navigate}
+          />
+        ) : loading ? (
+          <div className="card" style={{ textAlign: 'center', padding: '2.25rem 1rem' }}>
+            <h1 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', letterSpacing: '-0.02em' }}>
+              BackpackBrief — Zero-App Family Calendar
+            </h1>
             <p style={{ margin: 0, color: 'var(--ink-secondary)', fontWeight: 600 }}>
               Loading your family schedule…
             </p>
@@ -140,23 +183,6 @@ export function App() {
             onAuthSuccess={handleAuthSuccess}
             onLoadDemo={loadDemoWorkspace}
           />
-        ) : isJoinRoute ? (
-          <section className="card" style={{ maxWidth: 640, marginInline: 'auto' }}>
-            <span className="badge badge-teal" style={{ marginBottom: '0.65rem' }}>
-              <Share2 size={13} aria-hidden="true" />
-              Shared Classroom / Team Feed Link
-            </span>
-            <h1 style={{ margin: '0 0 0.4rem', fontSize: '1.35rem' }}>
-              Feed link detected: <code>{joinSlug}</code>
-            </h1>
-            <p style={{ color: 'var(--ink-secondary)', marginTop: 0 }}>
-              Subpath routing verified on deep <code>./join/:slug</code> route. Public 15-second
-              multi-family feed onboarding activates in Stage 4.
-            </p>
-            <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>
-              Return to Family Week Dashboard
-            </button>
-          </section>
         ) : !snapshot ? (
           <AuthView
             mode="login"
@@ -198,6 +224,19 @@ export function App() {
             onOpenDispatches={() => navigate('/dispatches')}
             onOpenHousehold={() => navigate('/household')}
             onOpenReview={() => navigate('/review')}
+          />
+        ) : route === '/feeds' ? (
+          <SharedFeedsHub
+            snapshot={snapshot}
+            hrefFor={hrefFor}
+            onUpdated={setSnapshot}
+            onNavigate={navigate}
+          />
+        ) : route === '/billing' ? (
+          <BillingView
+            snapshot={snapshot}
+            hrefFor={hrefFor}
+            onUpdated={setSnapshot}
           />
         ) : route === '/household' ? (
           <HouseholdSettings snapshot={snapshot} onUpdated={setSnapshot} />
@@ -260,17 +299,19 @@ export function App() {
                 <div className="kpi-value">{snapshot.stats.pendingReviewCount}</div>
                 <div className="kpi-sub">Open 1-tap queue &rarr;</div>
               </button>
-              <div className="kpi-card">
-                <div className="kpi-label">Plan &amp; Delivery</div>
-                <div className="kpi-value">
-                  {snapshot.subscription?.planTier === 'trial'
-                    ? '7-Day Trial'
-                    : snapshot.subscription?.planTier || 'Trial'}
+              <button
+                type="button"
+                className="kpi-card kpi-card-button"
+                onClick={() => navigate('/billing')}
+              >
+                <div className="kpi-label">Plan &amp; Billing</div>
+                <div className="kpi-value" data-testid="dashboard-plan-kpi">
+                  {planTierDisplay}
                 </div>
                 <div className="kpi-sub">
-                  {snapshot.stats.parentCount} parents · {snapshot.stats.kidCount} kids
+                  {snapshot.stats.parentCount} parents · Manage plan &rarr;
                 </div>
-              </div>
+              </button>
             </section>
 
             <div className="dashboard-grid">
@@ -416,6 +457,13 @@ export function App() {
                         <Share2 size={17} aria-hidden="true" />
                         Shared Class &amp; Team Feeds
                       </h2>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => navigate('/feeds')}
+                      >
+                        Manage Feeds
+                      </button>
                     </div>
                     <div className="roster-list">
                       {snapshot.sharedFeeds.map((feed) => (

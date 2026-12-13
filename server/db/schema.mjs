@@ -172,6 +172,33 @@ export function applySchema(db) {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS shared_feed_broadcasts (
+      id TEXT PRIMARY KEY,
+      shared_feed_id TEXT NOT NULL REFERENCES shared_feeds(id) ON DELETE CASCADE,
+      event_id TEXT REFERENCES extracted_events(id) ON DELETE SET NULL,
+      ics_method TEXT NOT NULL DEFAULT 'REQUEST' CHECK (ics_method IN ('REQUEST', 'CANCEL')),
+      ics_sequence INTEGER NOT NULL DEFAULT 0,
+      recipient_count INTEGER NOT NULL DEFAULT 0,
+      recipient_sample_json TEXT NOT NULL DEFAULT '[]',
+      delivery_mode TEXT NOT NULL DEFAULT 'sandbox',
+      status TEXT NOT NULL DEFAULT 'sandbox_broadcast',
+      subject TEXT NOT NULL DEFAULT '',
+      ics_content TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS billing_events (
+      id TEXT PRIMARY KEY,
+      household_id TEXT NOT NULL REFERENCES households(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      plan_tier TEXT NOT NULL,
+      amount_cents INTEGER NOT NULL DEFAULT 0,
+      provider_mode TEXT NOT NULL DEFAULT 'sandbox',
+      external_ref TEXT NOT NULL DEFAULT '',
+      summary TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_sessions_household ON sessions(household_id);
     CREATE INDEX IF NOT EXISTS idx_parents_household ON parents(household_id);
     CREATE INDEX IF NOT EXISTS idx_kids_household ON kids(household_id);
@@ -180,5 +207,8 @@ export function applySchema(db) {
     CREATE INDEX IF NOT EXISTS idx_events_review_status ON extracted_events(household_id, review_status);
     CREATE INDEX IF NOT EXISTS idx_dispatches_household ON calendar_dispatches(household_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_shared_feeds_slug ON shared_feeds(slug);
+    CREATE INDEX IF NOT EXISTS idx_feed_subs_feed ON shared_feed_subscriptions(shared_feed_id);
+    CREATE INDEX IF NOT EXISTS idx_feed_broadcasts_feed ON shared_feed_broadcasts(shared_feed_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_billing_events_household ON billing_events(household_id, created_at);
   `);
 }

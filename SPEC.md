@@ -18,8 +18,8 @@ Pricing: **$6/mo or $49/yr per household**, 7-day free trial, unlimited shared f
 |---|---|---|
 | **Stage 1** | Foundation, Auth, Subpath Routing & Household Onboarding (`plan-backpackbrief-zero-app-schoo-cd5d`) | **Shipped** |
 | **Stage 2** | Universal Ingestion Pipes (Email/PDF, `.ics`/webcal poller + rainout diffing, Flyer/Chat capture) & 1-Tap Review Queue (`universal-ingestion-pipes-1-ab58`) | **Shipped** |
-| **Stage 3** | RFC 5545 `METHOD:REQUEST`/`METHOD:CANCEL` Engine, Parent Dispatch Log & 7:00 AM Action Brief (`rfc-5545-invites-parent-1106`) | **Shipped (this PR)** |
-| **Stage 4** | Shared Classroom/Team Feeds (`./join/:slug`), Stripe + Sandbox Billing & Full E2E Polish (`shared-team-class-feeds-5401`) | Planned |
+| **Stage 3** | RFC 5545 `METHOD:REQUEST`/`METHOD:CANCEL` Engine, Parent Dispatch Log & 7:00 AM Action Brief (`rfc-5545-invites-parent-1106`) | **Shipped** |
+| **Stage 4** | Shared Classroom/Team Feeds (`./join/:slug`), Stripe + Sandbox Billing & Full E2E Polish (`shared-team-class-feeds-5401`) | **Shipped (V1 Complete)** |
 
 Stage 1 establishes the full relational schema, auth/session contract, subpath routing contract, single-process Express + Vite runtime, seeded Miller Family week demo, and the 2-minute household onboarding & management experience so Stages 2–4 plug in cleanly without schema churn or routing rewrites.
 

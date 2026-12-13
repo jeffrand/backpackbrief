@@ -1,0 +1,424 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  BellRing,
+  CheckCircle2,
+  MailCheck,
+  Phone,
+  Share2,
+  Sparkles,
+  Users,
+} from 'lucide-react';
+import { api, setStoredSessionToken } from './lib/api';
+import { useAppRouter } from './lib/routing';
+import type { AuthResponse, HouseholdSnapshot, User } from './types';
+import { Navbar } from './components/Navbar';
+import { ForwardingBanner } from './components/ForwardingBanner';
+import { WeekSchedule } from './components/WeekSchedule';
+import { OnboardingWizard } from './components/OnboardingWizard';
+import { HouseholdSettings } from './components/HouseholdSettings';
+import { AuthView } from './components/AuthView';
+
+export function App() {
+  const { route, navigate, hrefFor } = useAppRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [snapshot, setSnapshot] = useState<HouseholdSnapshot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [bootError, setBootError] = useState<string | null>(null);
+
+  const applyAuthResponse = useCallback((res: AuthResponse) => {
+    setUser(res.user);
+    setSnapshot({
+      household: res.household,
+      parents: res.parents,
+      kids: res.kids,
+      activities: res.activities,
+      subscription: res.subscription,
+      confirmedEvents: res.confirmedEvents,
+      pendingReviewEvents: res.pendingReviewEvents,
+      dispatches: res.dispatches,
+      sharedFeeds: res.sharedFeeds,
+      stats: res.stats,
+    });
+  }, []);
+
+  const loadDemoWorkspace = useCallback(async () => {
+    const demo = await api.startDemoSession();
+    applyAuthResponse(demo);
+    navigate('/');
+  }, [applyAuthResponse, navigate]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function bootstrap() {
+      setLoading(true);
+      setBootError(null);
+      try {
+        const session = await api.getSession();
+        if (session.authenticated) {
+          if (active) {
+            applyAuthResponse(session);
+            setLoading(false);
+          }
+          return;
+        }
+
+        setStoredSessionToken(null);
+        const demo = await api.startDemoSession();
+        if (active) {
+          applyAuthResponse(demo);
+        }
+      } catch (err) {
+        if (active) {
+          setBootError(
+            err instanceof Error ? err.message : 'Unable to connect to BackpackBrief server.'
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [applyAuthResponse]);
+
+  const handleLogout = async () => {
+    await api.logout();
+    setUser(null);
+    setSnapshot(null);
+    navigate('/login');
+  };
+
+  const handleAuthSuccess = (res: AuthResponse, isNewSignup: boolean) => {
+    applyAuthResponse(res);
+    if (isNewSignup || !res.household.onboardingCompleted) {
+      navigate('/onboarding');
+    } else {
+      navigate('/');
+    }
+  };
+
+  const isJoinRoute = route.startsWith('/join/');
+  const joinSlug = isJoinRoute ? route.slice('/join/'.length) : '';
+
+  return (
+    <>
+      <Navbar
+        route={route}
+        user={user}
+        household={snapshot?.household || null}
+        hrefFor={hrefFor}
+        onNavigate={navigate}
+        onLogout={handleLogout}
+      />
+
+      <main className="page-shell">
+        {loading ? (
+          <div className="card" style={{ textAlign: 'center', padding: '2.5rem 1rem' }}>
+            <p style={{ margin: 0, color: 'var(--ink-secondary)', fontWeight: 600 }}>
+              Loading your family schedule…
+            </p>
+          </div>
+        ) : bootError ? (
+          <div className="alert alert-error" role="alert">
+            {bootError}
+          </div>
+        ) : route === '/login' || route === '/signup' ? (
+          <AuthView
+            mode={route === '/signup' ? 'signup' : 'login'}
+            onSwitchMode={(next) => navigate(next === 'signup' ? '/signup' : '/login')}
+            onAuthSuccess={handleAuthSuccess}
+            onLoadDemo={loadDemoWorkspace}
+          />
+        ) : isJoinRoute ? (
+          <section className="card" style={{ maxWidth: 640, marginInline: 'auto' }}>
+            <span className="badge badge-teal" style={{ marginBottom: '0.65rem' }}>
+              <Share2 size={13} aria-hidden="true" />
+              Shared Classroom / Team Feed Link
+            </span>
+            <h1 style={{ margin: '0 0 0.4rem', fontSize: '1.35rem' }}>
+              Feed link detected: <code>{joinSlug}</code>
+            </h1>
+            <p style={{ color: 'var(--ink-secondary)', marginTop: 0 }}>
+              Subpath routing verified on deep <code>./join/:slug</code> route. Public 15-second
+              multi-family feed onboarding activates in Stage 4.
+            </p>
+            <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>
+              Return to Family Week Dashboard
+            </button>
+          </section>
+        ) : !snapshot ? (
+          <AuthView
+            mode="login"
+            onSwitchMode={(next) => navigate(next === 'signup' ? '/signup' : '/login')}
+            onAuthSuccess={handleAuthSuccess}
+            onLoadDemo={loadDemoWorkspace}
+          />
+        ) : route === '/onboarding' ? (
+          <OnboardingWizard
+            snapshot={snapshot}
+            onUpdated={setSnapshot}
+            onFinished={() => navigate('/')}
+          />
+        ) : route === '/household' ? (
+          <HouseholdSettings snapshot={snapshot} onUpdated={setSnapshot} />
+        ) : (
+          <>
+            {snapshot.household.isDemo && (
+              <div className="demo-strip" role="region" aria-label="Demo mode notice">
+                <div>
+                  <strong>Live Demo Workspace:</strong> Viewing the seeded{' '}
+                  <strong>Miller Family</strong> week (Maya 3rd Grade &amp; Leo 5th Grade).
+                </div>
+                <div className="demo-strip-actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => navigate('/signup')}
+                  >
+                    <Sparkles size={14} aria-hidden="true" />
+                    Start Your Own Household
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => navigate('/onboarding')}
+                  >
+                    Walk Through 2-Min Setup
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <ForwardingBanner
+              household={snapshot.household}
+              parentCount={snapshot.stats.parentCount}
+              onOpenOnboarding={() => navigate('/onboarding')}
+            />
+
+            <section className="kpi-grid" aria-label="Household summary metrics">
+              <div className="kpi-card">
+                <div className="kpi-label">This Week</div>
+                <div className="kpi-value">{snapshot.stats.confirmedCount}</div>
+                <div className="kpi-sub">Confirmed events</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Action Items</div>
+                <div className="kpi-value">{snapshot.stats.actionItemsCount}</div>
+                <div className="kpi-sub">In 7:00 AM Brief</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Needs Review</div>
+                <div className="kpi-value">{snapshot.stats.pendingReviewCount}</div>
+                <div className="kpi-sub">&lt;85% confidence</div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Plan &amp; Delivery</div>
+                <div className="kpi-value">
+                  {snapshot.subscription?.planTier === 'trial'
+                    ? '7-Day Trial'
+                    : snapshot.subscription?.planTier || 'Trial'}
+                </div>
+                <div className="kpi-sub">
+                  {snapshot.stats.parentCount} parents · {snapshot.stats.kidCount} kids
+                </div>
+              </div>
+            </section>
+
+            <div className="dashboard-grid">
+              <div>
+                <WeekSchedule
+                  events={snapshot.confirmedEvents}
+                  kids={snapshot.kids}
+                  onStartOnboarding={() => navigate('/onboarding')}
+                />
+              </div>
+
+              <aside aria-label="Household roster and previews">
+                <section className="card">
+                  <div className="card-header">
+                    <h2 className="card-title">
+                      <Users size={18} aria-hidden="true" />
+                      Parents &amp; Zero-App Delivery
+                    </h2>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => navigate('/household')}
+                    >
+                      Edit
+                    </button>
+                  </div>
+                  <div className="roster-list">
+                    {snapshot.parents.map((p) => (
+                      <div key={p.id || p.slot} className="roster-item">
+                        <div className="roster-item-top">
+                          <span className="roster-name">{p.name}</span>
+                          <span className="badge badge-teal">Parent {p.slot}</span>
+                        </div>
+                        <div className="roster-sub">{p.email}</div>
+                        {p.phone && (
+                          <div className="roster-sub" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <Phone size={12} aria-hidden="true" />
+                            {p.phone}
+                          </div>
+                        )}
+                        <div className="tag-row">
+                          {p.receiveInvites && (
+                            <span className="badge badge-neutral">
+                              <MailCheck size={12} aria-hidden="true" /> .ics Invites
+                            </span>
+                          )}
+                          {p.receiveBriefSms && (
+                            <span className="badge badge-neutral">
+                              <BellRing size={12} aria-hidden="true" /> 7am SMS
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="card">
+                  <div className="card-header">
+                    <h2 className="card-title">Kids &amp; Activities</h2>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => navigate('/onboarding')}
+                    >
+                      Manage
+                    </button>
+                  </div>
+                  {snapshot.kids.length === 0 ? (
+                    <p className="card-subtitle">No kids added yet. Open the 2-minute setup wizard.</p>
+                  ) : (
+                    <div className="roster-list">
+                      {snapshot.kids.map((kid) => {
+                        const kidActs = snapshot.activities.filter((a) => a.kidId === kid.id);
+                        return (
+                          <div key={kid.id} className="roster-item">
+                            <div className="roster-item-top">
+                              <span className="roster-name" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                <span className="kid-dot" style={{ backgroundColor: kid.colorHex }} aria-hidden="true" />
+                                {kid.name}
+                              </span>
+                              <span className="badge badge-neutral">{kid.gradeOrAge}</span>
+                            </div>
+                            {kid.schoolName && <div className="roster-sub">{kid.schoolName}</div>}
+                            {kidActs.length > 0 && (
+                              <div className="tag-row">
+                                {kidActs.map((act) => (
+                                  <span key={act.id} className="badge badge-neutral">
+                                    {act.name}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                {snapshot.pendingReviewEvents.length > 0 && (
+                  <section className="card">
+                    <div className="card-header">
+                      <h2 className="card-title">
+                        <AlertTriangle size={17} aria-hidden="true" color="#B45309" />
+                        Held for Review (&lt;85%)
+                      </h2>
+                      <span className="badge badge-amber">
+                        {snapshot.pendingReviewEvents.length} pending
+                      </span>
+                    </div>
+                    <div className="roster-list">
+                      {snapshot.pendingReviewEvents.map((item) => (
+                        <div key={item.id} className="review-preview-item">
+                          <div className="roster-item-top">
+                            <span className="roster-name">{item.title}</span>
+                            <span className="badge badge-amber">{item.confidence}%</span>
+                          </div>
+                          {item.diffSummary && (
+                            <div className="roster-sub" style={{ color: '#92400e', fontWeight: 600 }}>
+                              {item.diffSummary}
+                            </div>
+                          )}
+                          <div className="roster-sub" style={{ fontStyle: 'italic' }}>
+                            &ldquo;{item.sourceQuote}&rdquo;
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {snapshot.sharedFeeds.length > 0 && (
+                  <section className="card">
+                    <div className="card-header">
+                      <h2 className="card-title">
+                        <Share2 size={17} aria-hidden="true" />
+                        Shared Class &amp; Team Feeds
+                      </h2>
+                    </div>
+                    <div className="roster-list">
+                      {snapshot.sharedFeeds.map((feed) => (
+                        <div key={feed.id} className="roster-item">
+                          <div className="roster-item-top">
+                            <span className="roster-name">{feed.name}</span>
+                            <span className="badge badge-teal">{feed.memberCount} families</span>
+                          </div>
+                          <div className="roster-sub">
+                            <a
+                              href={hrefFor(`/join/${feed.slug}`)}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                navigate(`/join/${feed.slug}`);
+                              }}
+                            >
+                              ./join/{feed.slug}
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {snapshot.dispatches.length > 0 && (
+                  <section className="card">
+                    <div className="card-header">
+                      <h2 className="card-title">
+                        <CheckCircle2 size={17} aria-hidden="true" color="#0F766E" />
+                        Recent Parent Dispatches
+                      </h2>
+                      <span className="badge badge-neutral">Sandbox</span>
+                    </div>
+                    <div className="roster-list">
+                      {snapshot.dispatches.slice(0, 3).map((d) => (
+                        <div key={d.id} className="roster-item">
+                          <div className="roster-name" style={{ fontSize: '0.86rem' }}>
+                            {d.subject}
+                          </div>
+                          <div className="roster-sub">
+                            {d.recipientEmail} · METHOD:{d.icsMethod} (SEQ {d.icsSequence})
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </aside>
+            </div>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
